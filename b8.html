@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>PARTY MASTER: EDICIÓN INFINITA</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Lexend:wght@400;900&display=swap');
+
+        :root {
+            --neon-blue: #00d2ff;
+            --neon-purple: #9d50bb;
+            --bg: #050505;
+            --surface: #121212;
+        }
+
+        body {
+            margin: 0; padding: 0; font-family: 'Lexend', sans-serif;
+            background: var(--bg); color: white; min-height: 100vh;
+            display: flex; flex-direction: column; align-items: center;
+        }
+
+        header { padding: 40px 20px; text-align: center; }
+        h1 { font-weight: 900; font-size: 2.2rem; margin: 0; letter-spacing: -1px; 
+             background: linear-gradient(to right, var(--neon-blue), var(--neon-purple));
+             -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+
+        .grid {
+            display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px;
+            padding: 20px; width: 100%; max-width: 500px; padding-bottom: 50px;
+        }
+
+        .card {
+            background: var(--surface); border: 1px solid #222;
+            padding: 25px 10px; border-radius: 20px; text-align: center;
+            cursor: pointer; transition: 0.2s;
+        }
+
+        .card:active { transform: scale(0.95); border-color: var(--neon-blue); }
+        .card i { font-style: normal; font-size: 1.8rem; display: block; margin-bottom: 5px; }
+        .card span { font-weight: 400; font-size: 0.75rem; text-transform: uppercase; color: #aaa; }
+
+        /* Pantalla de Juego */
+        #game-screen {
+            position: fixed; inset: 0; background: #000;
+            display: none; flex-direction: column; padding: 30px;
+            z-index: 2000; justify-content: center; align-items: center; text-align: center;
+        }
+
+        .desc-tag { color: var(--neon-blue); font-size: 0.8rem; font-weight: 900; letter-spacing: 2px; margin-bottom: 10px; text-transform: uppercase; }
+        .main-prompt { font-size: 1.8rem; font-weight: 400; line-height: 1.4; min-height: 220px; display: flex; align-items: center; color: #fff; }
+        
+        .timer-display { font-size: 5rem; color: #ff4757; font-weight: 900; margin-bottom: 20px; display: none; text-shadow: 0 0 20px rgba(255,71,87,0.5); }
+
+        .btn-next {
+            background: white; color: black; border: none; width: 100%; max-width: 350px;
+            padding: 20px; border-radius: 50px; font-weight: 900; font-size: 1rem;
+            cursor: pointer; text-transform: uppercase;
+        }
+
+        .btn-close { margin-top: 30px; background: transparent; border: none; color: #444; cursor: pointer; text-decoration: underline; }
+    </style>
+</head>
+<body>
+
+<header>
+    <h1>PARTY MASTER</h1>
+    <div style="font-size: 0.6rem; color: #555; letter-spacing: 4px; font-weight: 900; margin-top: 5px;">ULTRA DATABASE v6.0</div>
+</header>
+
+<div class="grid" id="main-menu"></div>
+
+<div id="game-screen">
+    <div id="game-info" class="desc-tag"></div>
+    <div id="timer" class="timer-display">5</div>
+    <div id="prompt" class="main-prompt"></div>
+    <button id="btn-action" class="btn-next" onclick="refreshContent()">¡Siguiente!</button>
+    <button class="btn-close" onclick="closeGame()">CERRAR JUEGO</button>
+</div>
+
+<script>
+    const DATA = {
+        yn: {
+            d: "Yo Nunca: Si lo has hecho alguna vez, bebes.",
+            p: [
+                "Yo nunca he enviado un mensaje 'picante' a la persona equivocada.",
+                "Yo nunca he fingido estar hablando por teléfono para evitar a alguien.",
+                "Yo nunca he buscado el nombre de mi ex en redes sociales hoy.",
+                "Yo nunca he mentido en este juego para no beber.",
+                "Yo nunca he usado Tinder teniendo pareja.",
+                "Yo nunca he besado a alguien de esta habitación en secreto.",
+                "Yo nunca he vomitado en un transporte público.",
+                "Yo nunca he hecho un 'simpa' en un bar o restaurante.",
+                "Yo nunca he stalkeado a los padres de mi ligue.",
+                "Yo nunca he tenido una aventura en el trabajo."
+            ]
+        },
+        psi: {
+            d: "Psicólogo: Señalad a quien más encaje a la de 3.",
+            p: [
+                "¿Quién es más probable que acabe en la cárcel por una tontería?",
+                "¿Quién se casaría solo por dinero y estatus?",
+                "¿Quién tiene el historial de búsqueda más perturbador?",
+                "¿Quién sobreviviría menos tiempo en un apocalipsis zombie?",
+                "¿Quién es más probable que olvide el nombre de alguien tras acostarse con esa persona?",
+                "¿Quién es el más tacaño cuando vamos a pagar la cuenta?",
+                "¿Quién es más probable que sea infiel en un viaje de amigos?",
+                "¿Quién sería pillado robando en un buffet libre?"
+            ]
+        },
+        jui: {
+            d: "El Juicio: Debatid. La minoría bebe.",
+            p: [
+                "¿Es aceptable mirar el móvil de tu pareja si sospechas algo? Votad.",
+                "¿Es peor una infidelidad física o una emocional? Debate rápido.",
+                "¿Saldrías con el ex de tu mejor amigo si te gustara mucho? Justifica.",
+                "¿Es aceptable mentir sobre tu pasado sexual a una nueva pareja?",
+                "¿Es peor ser un tacaño o ser un fantasma? La mesa decide.",
+                "¿Perdonarías una traición por un millón de euros?"
+            ]
+        },
+        bomb: {
+            d: "Bomba 5s: ¡Dilo antes de que explote!",
+            p: [
+                "Nombra 5 marcas de CERVEZA.",
+                "Nombra 3 excusas para NO SALIR de fiesta.",
+                "Nombra 5 ciudades de EUROPA que no sean capitales.",
+                "Nombra 4 nombres de tus EX (si no tienes, inventa).",
+                "Nombra 5 marcas de CONDONES.",
+                "Nombra 3 tipos de WHISKY.",
+                "Nombra 5 aplicaciones de LIGUE.",
+                "Nombra 4 posturas del KAMASUTRA."
+            ]
+        },
+        conf: {
+            d: "Confesión: O dices la verdad o bebes el doble.",
+            p: [
+                "¿Cuál es la búsqueda más vergonzosa de tu historial?",
+                "¿Quién de esta mesa te parece más atractivo/a?",
+                "¿Qué es lo más ilegal que has hecho nunca?",
+                "¿A quién de este grupo elegirías para tener un trío?",
+                "¿Cuál es el mayor secreto que le ocultas a tus padres?",
+                "¿Cuál ha sido tu peor experiencia sexual hasta la fecha?"
+            ]
+        },
+        ret: {
+            d: "Reto Loco: Hazlo o bebe un vaso entero.",
+            p: [
+                "Llama a tu madre y dile que te has tatuado su cara.",
+                "Haz 15 flexiones ahora mismo sin parar.",
+                "Deja que el grupo elija un contacto de tu móvil y envíale un 'Te echo de menos'.",
+                "Bebe un trago de cada vaso de la mesa.",
+                "Habla con acento argentino durante los próximos 3 turnos.",
+                "Enseña la última foto que hiciste con el móvil."
+            ]
+        },
+        rim: {
+            d: "Duelo Rimas: Empieza una palabra y seguid la rima. Quien falle, bebe.",
+            p: ["Palabra base: 'BOTRÓN'.", "Palabra base: 'FIESTA'.", "Palabra base: 'AMOR'.", "Palabra base: 'CERVEZA'.", "Palabra base: 'NOCHE'."]
+        },
+        mim: {
+            d: "Mimo: Haz que adivinen esto sin hablar.",
+            p: ["Estás teniendo una cita desastrosa.", "Estás intentando ligar en un funeral.", "Estás robando un banco en silencio.", "Eres un stripper muy patoso.", "Estás pariendo en un taxi."]
+        },
+        reg: {
+            d: "Regla Real: Quien la rompa, bebe.",
+            p: ["Nadie puede usar el nombre de otro jugador.", "Hay que beber siempre con el dedo meñique levantado.", "Antes de beber, hay que pedir permiso al 'Rey'.", "Prohibido decir la palabra 'SÍ' o 'NO'.", "Cada vez que bebas, debes hacer un ruido de animal."]
+        },
+        esp: {
+            d: "Espejo: Elige a una pareja. Deben imitarse.",
+            p: ["Debes imitar todos los movimientos de la persona de tu derecha.", "Si tu pareja bebe, tú bebes. Si ella se ríe, tú bebes.", "Haz de espejo de la persona que tengas enfrente hasta que alguien falle."]
+        },
+        mud: {
+            d: "Mundo Mudo: Silencio total.",
+            p: ["Nadie puede hablar. El primero que emita un sonido, bebe un trago largo.", "Solo se permite hablar por señas durante 2 minutos.", "Comunicación por ruidos de delfín únicamente."]
+        },
+        vot: {
+            d: "Votación: Decidid rápido.",
+            p: ["¿Quién es el que más aguanta bebiendo?", "¿Quién se casará primero?", "¿Quién es el más fiestero?", "¿Quién es el más 'influencer'?", "¿Quién es más probable que llame a un ex borracho?"]
+        },
+        cat: {
+            d: "Categorías: Id diciendo elementos. Quien repita, bebe.",
+            p: ["Marcas de coches.", "Personajes de Disney.", "Tipos de pasta.", "Jugadores de fútbol famosos.", "Películas de terror."]
+        },
+        ric: {
+            d: "Más Rico: Comprobadlo ahora.",
+            p: ["Bebe el que tenga más porcentaje de batería.", "Bebe el que tenga más dinero en la cartera.", "Bebe el que tenga más fotos en la galería.", "Bebe el que tenga el mensaje de WhatsApp más reciente."]
+        },
+        cas: {
+            d: "Cascada: ¡A beber!",
+            p: ["Empieza el que ha pulsado el botón. Nadie para hasta que el de su izquierda pare.", "Cascada inversa: empieza el que tenga el vaso más vacío."]
+        },
+        end: {
+            d: "Sentencia: El destino elige.",
+            p: ["El que tenga el móvil más cerca de la mano, se termina su bebida.", "El más bajito de la mesa elige quién bebe un chupito.", "Todos beben, menos el que tenga el pelo más corto."]
+        }
+    };
+
+    const GAMES_LIST = [
+        { id: 'yn', n: 'Yo Nunca', i: '🍷' }, { id: 'psi', n: 'Psicólogo', i: '🧠' },
+        { id: 'jui', n: 'El Juicio', i: '⚖️' }, { id: 'bomb', n: 'Bomba 5s', i: '💣' },
+        { id: 'conf', n: 'Confesión', i: '🌶️' }, { id: 'ret', n: 'Reto Loco', i: '⚡' },
+        { id: 'rim', n: 'Rimas', i: '🎤' }, { id: 'mim', n: 'Mimo', i: '🎭' },
+        { id: 'reg', n: 'Regla Real', i: '📜' }, { id: 'esp', n: 'Espejo', i: '🪞' },
+        { id: 'mud', n: 'Mundo Mudo', i: '🔇' }, { id: 'vot', n: 'Votación', i: '🗳️' },
+        { id: 'cat', n: 'Categorías', i: '🏷️' }, { id: 'ric', n: 'Más Rico', i: '💰' },
+        { id: 'cas', n: 'Cascada', i: '🌊' }, { id: 'end', n: 'Sentencia', i: '⚰️' }
+    ];
+
+    let currentId = '';
+    let timerInt;
+
+    const menu = document.getElementById('main-menu');
+    GAMES_LIST.forEach(g => {
+        const d = document.createElement('div');
+        d.className = 'card';
+        d.innerHTML = `<i>${g.i}</i><span>${g.n}</span>`;
+        d.onclick = () => initGame(g.id);
+        menu.appendChild(d);
+    });
+
+    function initGame(id) {
+        currentId = id;
+        document.getElementById('game-screen').style.display = 'flex';
+        document.getElementById('game-info').innerText = DATA[id].d;
+        document.getElementById('prompt').innerText = "Pulsa abajo para generar una situación única...";
+        document.getElementById('btn-action').innerText = "GENERAR ESCENARIO";
+        document.getElementById('timer').style.display = 'none';
+        clearInterval(timerInt);
+    }
+
+    function refreshContent() {
+        clearInterval(timerInt);
+        document.getElementById('timer').style.display = 'none';
+        
+        const list = DATA[currentId].p;
+        const random = list[Math.floor(Math.random() * list.length)];
+        document.getElementById('prompt').innerText = random;
+        document.getElementById('btn-action').innerText = "SIGUIENTE RONDA";
+
+        if (currentId === 'bomb') startTimer();
+    }
+
+    function startTimer() {
+        const t = document.getElementById('timer');
+        t.style.display = 'block';
+        let s = 5;
+        t.innerText = s;
+        timerInt = setInterval(() => {
+            s--;
+            t.innerText = s;
+            if (s <= 0) {
+                clearInterval(timerInt);
+                document.getElementById('prompt').innerHTML = "<span style='color:red'>¡BOMBA EXPLOTADA! BEBEN TODOS</span>";
+            }
+        }, 1000);
+    }
+
+    function closeGame() {
+        document.getElementById('game-screen').style.display = 'none';
+        clearInterval(timerInt);
+    }
+</script>
+</body>
+</html>
